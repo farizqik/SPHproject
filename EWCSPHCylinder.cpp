@@ -16,6 +16,8 @@
 
 
 using namespace std;
+string kernel; 
+string type; 
 
 // --------------------------------------------
 // Timestep
@@ -29,66 +31,62 @@ const double Totaltime = 20 + OutputTimeInterval;
 
 
 // ------------------------------------------------------------
-// Geometry
-// ------------------------------------------------------------
-
-//const double waterheight = 1.0;
-
-
-// ------------------------------------------------------------
 // Some Constants
 // ------------------------------------------------------------
+
+// Physical constants
 const double PI = 3.14159265358979323846;
 const double g = 9.81;
 const double rho0 = 1000.0;
+const double Re = 100.0;  // Reynolds number
 
 
+// inlet flow conditions
 const double inletVelocity = 0.1;  // m/s
-
-// Non-orthogonal flow direction
-//const double flowAngle = PI/4.0;   // 45 degrees
 const double flowAngle = 0.0;   // 0 degrees
-
 const double inletVelocityX =
     inletVelocity*cos(flowAngle);
-
 const double inletVelocityY =
     inletVelocity*sin(flowAngle);
 
-const double c0 = 20.0*inletVelocity;
 
+// Equation of state parameters
+const double c0 = 20.0*inletVelocity;
 const double gammaEOS = 7.0; // morris EOS = 1.0, Tait EOS = 7.0
 const double B = c0*c0*rho0/gammaEOS;
-const double Re = 100.0;  // Reynolds number
 
+
+// Cylinder geometry
 const double Dcylinder = 0.1;
 const double r0 = 0.5*Dcylinder; 
 const double R = 10*Dcylinder;
 
+
+//physical viscosity (m^2/s) for water at 20 degrees C
 const double viscosity = inletVelocity*Dcylinder/Re;
 const double viscdr0 = 1.0e-5;
 const double tvis = 0.01;
 
-const double dr0 = sqrt(2.0*viscdr0*tvis);
 
+//stabilization parameters
 const double alphaAV = 0.0;
-
 const double betaAV = 0.0;
-
 const double deltadifussion = 0.0;
 
 
+// particle distribution parameters
 const int NsupportLayers = 4;
-const int Nr = 200;
+const int Nr = 100;
 const int Nbuffer = 6;      // open-boundary buffer rings
 int NrTotal = Nr + Nbuffer;
-
+const double dr0 = sqrt(2.0*viscdr0*tvis);
 //int NTheta =  round(2*PI*r0/dr0);
 int NTheta =  180;
 double dTheta0 = 2*PI/NTheta;
 
-//vector<double> hlist = {2.0};
-vector<double> hlist = {
+
+vector<double> hlist = {2.0};
+/*vector<double> hlist = {
     1.0, 1.2, 1.4, 1.6, 1.8,
     2.0, 2.2, 2.4, 2.6, 2.8,
     3.0, 3.2, 3.4, 3.6, 3.8,
@@ -99,27 +97,47 @@ vector<double> hlist = {
     8.0, 8.2, 8.4, 8.6, 8.8,
     9.0, 9.2, 9.4, 9.6, 9.8,
     10.0
-};
+};*/
+
+const string pressureFormulation = "symmetric";
+// Options:
+// "symmetric"
+// "difference-hi"
+// "difference-hj"
+// "difference-average"
 
 
+// Solid boundary condition setup
 // "no-slip"   = impulsively started viscous cylinder
 // "free-slip" = potential-flow benchmark
-
 const string boundaryCondition = "no-slip";
+const bool useNoSlip = (boundaryCondition == "no-slip");
+const string testScenario = useNoSlip ? "viscous" : "potential";
 
-const bool useNoSlip =
-    (boundaryCondition == "no-slip");
 
-const string testScenario =
-    useNoSlip ? "viscous" : "potential";
 
+// Open Boundary Condition Setup    
 const string outerBoundaryCondition = "riemann";
 // Options: "riemann", "zero-gradient"
+const string riemannInterpolation = "corrected";
+// Options:
+// "direct"
+// "shepard"
+// "corrected"
+const string riemannExtrapolation = "linear";
+// Options:
+// "constant"
+// "linear"
 
-const bool SmoothingLengthTest = true;
 
-string kernel; 
-string type; 
+
+
+// Smoothing length L2 error test
+const bool SmoothingLengthTest = false;
+const bool excludeInnerTruncation = true;
+const bool excludeOuterTruncation = true;
+
+
 
 
 // -----------------------------------------------------------------------------------------------------------------------------
@@ -446,145 +464,11 @@ struct CachedPair
 
 using CachedPairs = vector<vector<CachedPair>>;
 
+
+
 // --------------------------------------------------
 // Smoothing length L2 error test
 // --------------------------------------------------
-/*void runSmoothingLengthL2Test(
-    const vector<double>& x,
-    const vector<double>& y,
-    const vector<double>& Vi,
-    const vector<double>& hp,
-    const CachedPairs& pairCache,
-    int Nboundary,
-    int NfluidEnd,
-    double Dcylinder,
-    double coefh,
-    const string& kernel,
-    const string& foldername)
-{
-    ofstream summary("SmoothingLengthL2.csv", ios::app);
-    ofstream local(foldername + "/SmoothingLengthLocalError.csv");
-
-    if (!summary || !local)
-    {
-        throw runtime_error("Cannot write smoothing length CSV");
-    }
-
-    summary << setprecision(16);
-    local << setprecision(16);
-
-    local << "field,lambda_over_D,i,x,y,h,h_over_lambda,delta_over_h,"
-             "exactGx,exactGy,differenceGx,differenceGy,differenceError\n";
-
-    // ====================================================
-    // 1. Analytical test functions
-    // ====================================================
-
-    const char* fieldNames[] = {"sine_x", "sine_y", "sine_xy"};
-    const double lambdaFactors[] = {1.0, 2.0};
-
-    for (double lambdaFactor : lambdaFactors)
-    {
-        const double lambda = lambdaFactor*Dcylinder;
-        const double k = 2.0*PI/lambda;
-
-        for (int field = 0; field < 3; ++field)
-        {
-            double sumE2 = 0.0;
-            double volumeE2 = 0.0;
-            double sumV = 0.0;
-            double sumH = 0.0;
-            double sumDeltaH = 0.0;
-            int count = 0;
-
-            // ====================================================
-            // 2. Evaluate numerical and analytical gradients
-            // ====================================================
-
-            for (int i = Nboundary; i < NfluidEnd; ++i)
-            {
-                auto val = [&](int j) -> double
-                {
-                    if (field == 0)
-                    {
-                        return sin(k*x[j]);
-                    }
-                    if (field == 1)
-                    {
-                        return sin(k*y[j]);
-                    }
-                    return sin(k*x[j])*sin(k*y[j]);
-                };
-
-                //const double Ai = val(i);
-
-                const double exactGradX =
-                    (field == 1) ? 0.0 :
-                    k*cos(k*x[i])*(field == 2 ? sin(k*y[i]) : 1.0);
-
-                const double exactGradY =
-                    (field == 0) ? 0.0 :
-                    k*cos(k*y[i])*(field == 2 ? sin(k*x[i]) : 1.0);
-
-                double gradX = 0.0;
-                double gradY = 0.0;
-
-                for (const CachedPair& p : pairCache[i])
-                {
-                    const int j = p.j;
-                    const double Vj = Vi[j];
-                    const double Aj = val(j);
-                    gradX += Vj*Aj*p.gradX;
-                    gradY += Vj*Aj*p.gradY;
-                }
-
-                // ====================================================
-                // 3. Accumulate 2D L2 derivative error
-                // ====================================================
-
-                const double error =
-                    hypot(gradX - exactGradX, gradY - exactGradY);
-
-                const double ViLocal = Vi[i];
-                const double dpi = hp[i]/coefh;
-
-                sumE2 += error*error;
-                volumeE2 += ViLocal*error*error;
-                sumV += ViLocal;
-                sumH += ViLocal*hp[i];
-                sumDeltaH += ViLocal*dpi/hp[i];
-                ++count;
-
-                local << fieldNames[field] << ','
-                      << lambdaFactor << ',' << i << ','
-                      << x[i] << ',' << y[i] << ',' << hp[i] << ','
-                      << hp[i]/lambda << ',' << dpi/hp[i] << ','
-                      << exactGradX << ',' << exactGradY << ','
-                      << gradX << ',' << gradY << ',' << error << '\n';
-            }
-
-            // ====================================================
-            // 4. Save normalised L2 error
-            // ====================================================
-
-            const double L2 = sqrt(sumE2/count)/k;
-            const double L2Area = sqrt(volumeE2/sumV)/k;
-
-            summary << kernel << ',' << coefh << ','
-                    << fieldNames[field] << ',' << lambdaFactor << ','
-                    << "standard" << ','
-                    << Nboundary << ',' << NfluidEnd << ',' << count << ','
-                    << (sumH/sumV)/lambda << ',' << sumDeltaH/sumV << ','
-                    << L2 << ',' << L2Area << '\n';
-
-            cout << "Smoothing L2: coefh=" << coefh
-                 << ", field=" << fieldNames[field]
-                 << ", lambda/Dcylinder=" << lambdaFactor
-                 << ", L2=" << L2 << '\n';
-        }
-    }
-}*/
-
 
 void runSmoothingLengthL2Test(
     const vector<double>& x,
@@ -599,79 +483,90 @@ void runSmoothingLengthL2Test(
     const string& kernel,
     const string& foldername)
 {
-    struct Region
-    {
-        string name;
-        double rMin;
-        double rMax;
-        double sumE2 = 0.0;
-        double volumeE2 = 0.0;
-        double sumV = 0.0;
-        double sumH = 0.0;
-        double sumDeltaH = 0.0;
-        int count = 0;
-    };
-
     const double D = Dcylinder;
-    const double a2 = r0*r0;
+    const double a = r0;
+    const double a2 = a*a;
     const double U = inletVelocity;
 
-    vector<Region> regions = {
-        {"wall_0.5D_1D", 0.5*D, D},
-        {"near_1D_2D", D, 2.0*D},
-        {"outer_2D_10D", 2.0*D, 10.0*D},
-        {"excluding_wall_1D_10D", D, 10.0*D},
-        {"full_0.5D_10D", 0.5*D, 10.0*D}
-    };
+    if (coefh <= 0.0 || NfluidEnd - NTheta < Nboundary)
+    {
+        throw runtime_error("Invalid test setup or no physical-fluid rings");
+    }
+
+    const int lastFluidRing = NfluidEnd - NTheta;
+    const double rOuterFluid = hypot(x[lastFluidRing], y[lastFluidRing]);
+    const double supportFactor = (kernel == "gaussian") ? 3.0 : 2.0;
+
+    if (kernel != "gaussian" && kernel != "cubic" && kernel != "wendland")
+    {
+        throw invalid_argument("Unknown SPH kernel: " + kernel);
+    }
 
     ofstream summary("SmoothingLengthL2.csv", ios::app);
     ofstream local(foldername + "/SmoothingLengthLocalError.csv");
     if (!summary || !local)
     {
-        throw runtime_error("Cannot write smoothing length CSV");
+        throw runtime_error("Cannot write smoothing-length CSV files");
     }
-
     summary << setprecision(16);
     local << setprecision(16);
     local << "i,x,y,r_over_D,h,dp_over_h,"
              "exactUx,exactUy,exactVx,exactVy,"
              "sphUx,sphUy,sphVx,sphVy,error\n";
 
-    // Compute the SPH gradient only once per fluid particle.
-    // The same local error is accumulated into each relevant region.
+    double sumE2 = 0.0;
+    double volumeE2 = 0.0;
+    double sumV = 0.0;
+    double sumH = 0.0;
+    double sumDeltaH = 0.0;
+    double rMinEvaluated = numeric_limits<double>::infinity();
+    double rMaxEvaluated = 0.0;
+    int count = 0;
+    int excludedInner = 0;
+    int excludedOuter = 0;
+
     for (int i = Nboundary; i < NfluidEnd; ++i)
     {
         const double xi = x[i];
         const double yi = y[i];
         const double s = xi*xi + yi*yi;
         const double ri = sqrt(s);
+        const double hi = hp[i];
+        const double supportRadius = supportFactor*hi;
 
-        if (ri < 0.5*D || ri > 10.0*D)
+        // Check complete kernel support using THIS particle's local h_i.
+        if (excludeInnerTruncation && ri - supportRadius < a)
         {
+            ++excludedInner;
+            continue;
+        }
+        if (excludeOuterTruncation && ri + supportRadius > rOuterFluid)
+        {
+            ++excludedOuter;
             continue;
         }
 
+        // Analytical potential-flow velocity-gradient tensor.
         const double s2 = s*s;
         const double s3 = s2*s;
         const double f = xi*xi - yi*yi;
+        const double exactUx = -U*a2*(2.0*xi/s2 - 4.0*xi*f/s3);
+        const double exactUy =  U*a2*(2.0*yi/s2 + 4.0*yi*f/s3);
+        const double exactVx = -2.0*U*a2*(yi/s2 - 4.0*xi*xi*yi/s3);
+        const double exactVy = -2.0*U*a2*(xi/s2 - 4.0*xi*yi*yi/s3);
 
-        const double exactUx =
-            -U*a2*(2.0*xi/s2 - 4.0*xi*f/s3);
-        const double exactUy =
-            U*a2*(2.0*yi/s2 + 4.0*yi*f/s3);
-        const double exactVx =
-            -2.0*U*a2*(yi/s2 - 4.0*xi*xi*yi/s3);
-        const double exactVy =
-            -2.0*U*a2*(xi/s2 - 4.0*xi*yi*yi/s3);
-
+        // Standard uncorrected gradient, using physical-fluid neighbours only.
         double gradUx = 0.0;
         double gradUy = 0.0;
         double gradVx = 0.0;
         double gradVy = 0.0;
-
         for (const CachedPair& p : pairCache[i])
         {
             const int j = p.j;
+            if (j < Nboundary || j >= NfluidEnd)
+            {
+                continue;
+            }
             const double xj = x[j];
             const double yj = y[j];
             const double sj = xj*xj + yj*yj;
@@ -679,14 +574,10 @@ void runSmoothingLengthL2Test(
             {
                 continue;
             }
-
             const double sj2 = sj*sj;
-            const double uj =
-                U*(1.0 - a2*(xj*xj - yj*yj)/sj2);
-            const double vj =
-                -2.0*U*a2*xj*yj/sj2;
+            const double uj = U*(1.0 - a2*(xj*xj-yj*yj)/sj2);
+            const double vj = -2.0*U*a2*xj*yj/sj2;
             const double Vj = Vi[j];
-
             gradUx += Vj*uj*p.gradX;
             gradUy += Vj*uj*p.gradY;
             gradVx += Vj*vj*p.gradX;
@@ -694,71 +585,47 @@ void runSmoothingLengthL2Test(
         }
 
         const double error2 =
-            pow(gradUx - exactUx, 2) +
-            pow(gradUy - exactUy, 2) +
-            pow(gradVx - exactVx, 2) +
-            pow(gradVy - exactVy, 2);
-
+            pow(gradUx-exactUx, 2) + pow(gradUy-exactUy, 2) +
+            pow(gradVx-exactVx, 2) + pow(gradVy-exactVy, 2);
+        const double dpi = hi/coefh;
         const double ViLocal = Vi[i];
-        const double dpi = hp[i]/coefh;
+        sumE2 += error2;
+        volumeE2 += ViLocal*error2;
+        sumV += ViLocal;
+        sumH += ViLocal*hi;
+        sumDeltaH += ViLocal*dpi/hi;
+        ++count;
+        rMinEvaluated = min(rMinEvaluated, ri);
+        rMaxEvaluated = max(rMaxEvaluated, ri);
 
-        for (Region& region : regions)
-        {
-            // Half-open bins for the three disjoint radial bands.
-            // The two aggregate regions include their endpoints.
-            bool inRegion = (ri >= region.rMin && ri <= region.rMax);
-            if (region.name == "wall_0.5D_1D")
-            {
-                inRegion = (ri >= region.rMin && ri < region.rMax);
-            }
-            else if (region.name == "near_1D_2D")
-            {
-                inRegion = (ri >= region.rMin && ri < region.rMax);
-            }
-
-            if (!inRegion)
-            {
-                continue;
-            }
-
-            region.sumE2 += error2;
-            region.volumeE2 += ViLocal*error2;
-            region.sumV += ViLocal;
-            region.sumH += ViLocal*hp[i];
-            region.sumDeltaH += ViLocal*dpi/hp[i];
-            ++region.count;
-        }
-
-        local << i << ',' << xi << ',' << yi << ','
-              << ri/D << ',' << hp[i] << ',' << dpi/hp[i] << ','
-              << exactUx << ',' << exactUy << ','
-              << exactVx << ',' << exactVy << ','
-              << gradUx << ',' << gradUy << ','
-              << gradVx << ',' << gradVy << ','
+        local << i << ',' << xi << ',' << yi << ',' << ri/D << ','
+              << hi << ',' << dpi/hi << ','
+              << exactUx << ',' << exactUy << ',' << exactVx << ',' << exactVy << ','
+              << gradUx << ',' << gradUy << ',' << gradVx << ',' << gradVy << ','
               << sqrt(error2) << '\n';
     }
 
-    for (const Region& region : regions)
+    if (count == 0 || sumV <= 0.0)
     {
-        if (region.count == 0 || region.sumV <= 0.0)
-        {
-            throw runtime_error("No particles in region: " + region.name);
-        }
-
-        const double L2 = sqrt(region.sumE2/region.count);
-        const double L2Area = sqrt(region.volumeE2/region.sumV);
-
-        summary << kernel << ',' << coefh << ','
-                << "potential_flow" << ',' << "standard" << ','
-                << region.name << ',' << region.rMin/D << ','
-                << region.rMax/D << ',' << region.count << ','
-                << (region.sumH/region.sumV)/D << ','
-                << region.sumDeltaH/region.sumV << ','
-                << L2 << ',' << L2Area << '\n';
-
-        cout << "ch=" << coefh << ", region=" << region.name
-             << ", L2_area=" << L2Area << " 1/s" << endl;
+        throw runtime_error("No particles with complete local kernel support");
     }
+
+    const double L2 = sqrt(sumE2/count);
+    const double L2Area = sqrt(volumeE2/sumV);
+
+    // Retain the 12-column regional CSV schema for plotting compatibility.
+    summary << kernel << ',' << coefh << ','
+            << "potential_flow,standard,untruncated_fluid,"
+            << a/D << ',' << rOuterFluid/D << ',' << count << ','
+            << (sumH/sumV)/D << ',' << sumDeltaH/sumV << ','
+            << L2 << ',' << L2Area << '\n';
+
+    cout << "ch=" << coefh
+         << ", evaluated r/D=[" << rMinEvaluated/D << ',' << rMaxEvaluated/D << ']'
+         << ", valid=" << count
+         << ", excluded at cylinder=" << excludedInner
+         << ", excluded at outer=" << excludedOuter
+         << ", L2_area=" << L2Area << " 1/s" << endl;
 }
 
 
@@ -923,31 +790,88 @@ inline void accumulateInteraction(
         +rhos[i]*Vj*relativeVelocityDotGradient
         +diffusion;
 
-    // --------------------------------------------------
-    // Symmetric pressure term
-    // --------------------------------------------------
-    const double pressureTerm_i =
-        ps[i]/(rhos[j]*rhos[i]);
 
-    const double pressureTerm_j =
-        ps[j]/(rhos[j]*rhos[i]);
+    // --------------------------------------------------
+    // Pressure gradient
+    // --------------------------------------------------
+
+    double pressureAccX = 0.0;
+    double pressureAccY = 0.0;
+
+    if (pressureFormulation == "symmetric")
+    {
+        // Original variable-resolution pressure formulation
+
+        pressureAccX =
+            Vj/rhos[i] *
+            (
+                ps[i]*p.gradXj
+                + ps[j]*p.gradX
+            );
+
+        pressureAccY =
+            Vj/rhos[i] *
+            (
+                ps[i]*p.gradYj
+                + ps[j]*p.gradY
+            );
+    }
+    else if (pressureFormulation == "difference-hi")
+    {
+        // Difference-based pressure gradient using hi
+
+        pressureAccX =
+            Vj/rhos[i] *
+            (ps[j]-ps[i])*p.gradX;
+
+        pressureAccY =
+            Vj/rhos[i] *
+            (ps[j]-ps[i])*p.gradY;
+    }
+    else if (pressureFormulation == "difference-hj")
+    {
+        // Difference-based pressure gradient using hj
+
+        pressureAccX =
+            Vj/rhos[i] *
+            (ps[j]-ps[i])*p.gradXj;
+
+        pressureAccY =
+            Vj/rhos[i] *
+            (ps[j]-ps[i])*p.gradYj;
+    }
+    else if (pressureFormulation == "difference-average")
+    {
+        // Difference-based pressure gradient
+        // using averaged kernel gradient
+
+        pressureAccX =
+            Vj/rhos[i] *
+            (ps[j]-ps[i])*p.gradAVX;
+
+        pressureAccY =
+            Vj/rhos[i] *
+            (ps[j]-ps[i])*p.gradAVY;
+    }
+    else
+    {
+        throw invalid_argument("Unknown pressure formulation");
+    }
 
     // --------------------------------------------------
     // Eulerian momentum
     // --------------------------------------------------
+
     duAcc -=
         Vj*(us[j]-us[i])*velocityDotGradient
-        +Vj*rhos[j]*
-            (pressureTerm_i*p.gradXj
-            -pressureTerm_j*p.gradXi)
-        +Vj*rhos[j]*Piij*p.gradAVX;
+        + pressureAccX
+        + Vj*rhos[j]*Piij*p.gradAVX;
 
     dvAcc -=
         Vj*(vs[j]-vs[i])*velocityDotGradient
-        +Vj*rhos[j]*
-            (pressureTerm_i*p.gradYj
-            -pressureTerm_j*p.gradYi)
-        +Vj*rhos[j]*Piij*p.gradAVY;
+        + pressureAccY
+        + Vj*rhos[j]*Piij*p.gradAVY;
+
 
     // --------------------------------------------------
     // Physical viscosity
@@ -1368,6 +1292,22 @@ void applyRiemannBufferBoundary(
             double uInt = 0.0;
             double vInt = 0.0;
 
+            double Sx = 0.0;
+            double Sy = 0.0;
+
+            double Sxx = 0.0;
+            double Sxy = 0.0;
+            double Syy = 0.0;
+
+            double rhoX = 0.0;
+            double rhoY = 0.0;
+
+            double uX = 0.0;
+            double uY = 0.0;
+
+            double vX = 0.0;
+            double vY = 0.0;
+
             for (int j : bufferNeighbours[k])
             {
                 double dx = x[interface] - x[j];
@@ -1440,33 +1380,121 @@ void applyRiemannBufferBoundary(
 
                 sumW += wV;
 
-                rhoInt +=
-                    rho[j] * wV;
+                rhoInt += rho[j] * wV;
 
-                uInt +=
-                    u[j] * wV;
+                uInt += u[j] * wV;
 
-                vInt +=
-                    v[j] * wV;
+                vInt +=  v[j] * wV;
+
+                // Relative coordinates normalised by local h
+                const double dxLocal =
+                    (x[j] - x[interface])/hBoundary[interface];
+
+                const double dyLocal =
+                    (y[j] - y[interface])/hBoundary[interface];
+
+                // Geometric moments
+                Sx += dxLocal*wV;
+                Sy += dyLocal*wV;
+
+                Sxx += dxLocal*dxLocal*wV;
+                Sxy += dxLocal*dyLocal*wV;
+                Syy += dyLocal*dyLocal*wV;
+
+                // Density moments
+                rhoX += rho[j]*dxLocal*wV;
+                rhoY += rho[j]*dyLocal*wV;
+
+                // Velocity moments
+                uX += u[j]*dxLocal*wV;
+                uY += u[j]*dyLocal*wV;
+
+                vX += v[j]*dxLocal*wV;
+                vY += v[j]*dyLocal*wV;
             }
 
-            if (sumW > 1.0e-14)
+            if (riemannInterpolation == "direct")
             {
+                rhoInt = rho[interface];
+                uInt   = u[interface];
+                vInt   = v[interface];
+            }
+            else if (sumW <= 1.0e-14)
+            {
+                // Fallback: insufficient kernel support
+                rhoInt = rho[interface];
+                uInt   = u[interface];
+                vInt   = v[interface];
+            }
+            else if (riemannInterpolation == "shepard")
+            {
+                // Original zeroth-order interpolation
                 rhoInt /= sumW;
                 uInt   /= sumW;
                 vInt   /= sumW;
             }
+            else if (riemannInterpolation == "corrected")
+            {
+                // First-order correction matrix
+                double A[3][3] =
+                {
+                    {sumW, Sx,  Sy},
+                    {Sx,   Sxx, Sxy},
+                    {Sy,   Sxy, Syy}
+                };
+
+                double b[3] = {1.0, 0.0, 0.0};
+                double X[3] = {0.0, 0.0, 0.0};
+
+                const bool solved =
+                    solveLinear(A, b, X, 3);
+
+                if (solved)
+                {
+                    const double rhoCorrected =
+                        X[0]*rhoInt
+                        + X[1]*rhoX
+                        + X[2]*rhoY;
+
+                    const double uCorrected =
+                        X[0]*uInt
+                        + X[1]*uX
+                        + X[2]*uY;
+
+                    const double vCorrected =
+                        X[0]*vInt
+                        + X[1]*vX
+                        + X[2]*vY;
+
+                    if (isfinite(rhoCorrected) &&
+                        rhoCorrected > 0.0 &&
+                        isfinite(uCorrected) &&
+                        isfinite(vCorrected))
+                    {
+                        rhoInt = rhoCorrected;
+                        uInt   = uCorrected;
+                        vInt   = vCorrected;
+                    }
+                    else
+                    {
+                        // Fallback to Shepard
+                        rhoInt /= sumW;
+                        uInt   /= sumW;
+                        vInt   /= sumW;
+                    }
+                }
+                else
+                {
+                    // Fallback: singular correction matrix
+                    rhoInt /= sumW;
+                    uInt   /= sumW;
+                    vInt   /= sumW;
+                }
+            }
             else
             {
-                // Safe fallback
-                rhoInt =
-                    rho[interface];
-
-                uInt =
-                    u[interface];
-
-                vInt =
-                    v[interface];
+                throw invalid_argument(
+                    "Unknown Riemann interpolation");
             }
 
             // Far field
@@ -1485,37 +1513,16 @@ void applyRiemannBufferBoundary(
             double utInterior =
                 uInt*tx + vInt*ty;
 
-            /*double cInterior =
-                c0*pow(
-                    rhoInt/rho0,
-                    0.5*(gammaEOS-1.0));
-
-            // Leaving computational domain
-            double Jplus =
-                unInterior
-                + 2.0*cInterior/
-                  (gammaEOS-1.0);
+            
             
 
-            double Jminus =
-                unFar
-                - 2.0*c0/
-                  (gammaEOS-1.0);
+            // --------------------------------------------------
+            // Riemann invariants
+            // --------------------------------------------------
 
-            // Reconstruct
-            double unBuffer =
-                0.5*(Jplus + Jminus);
+            double Jplus;
+            double Jminus;
 
-            double cBuffer =
-                0.25*(gammaEOS-1.0)
-                *(Jplus-Jminus);
-
-            cBuffer =
-                max(cBuffer,1.0e-8);*/
-
-            
-            double unBuffer;
-            double rhoBuffer;
 
             if (gammaEOS == 1.0)
             {
@@ -1525,16 +1532,11 @@ void applyRiemannBufferBoundary(
 
                 const double rhoSafe = max(rhoInt, 1.0e-6*rho0);
 
-                const double Jplus =
-                    unInterior + c0*log(rhoSafe/rho0);
+                Jplus = unInterior + c0*log(rhoSafe/rho0);
 
                 // Far-field density is rho0
-                const double Jminus = unFar;
+                Jminus = unFar;
 
-                unBuffer = 0.5*(Jplus + Jminus);
-
-                rhoBuffer =
-                    rho0*exp((Jplus-Jminus)/(2.0*c0));
             }
             else
             {
@@ -1547,77 +1549,178 @@ void applyRiemannBufferBoundary(
                         rhoInt/rho0,
                         0.5*(gammaEOS-1.0));
 
-                const double Jplus =
-                    unInterior
-                    +2.0*cInterior/(gammaEOS-1.0);
+                Jplus = unInterior + 2.0*cInterior/(gammaEOS-1.0);
 
-                const double Jminus =
-                    unFar
-                    -2.0*c0/(gammaEOS-1.0);
+                Jminus = unFar - 2.0*c0/(gammaEOS-1.0);
 
-                unBuffer = 0.5*(Jplus + Jminus);
-
-                const double cBuffer =
-                    max(
-                        0.25*(gammaEOS-1.0)*(Jplus-Jminus),
-                        1.0e-8);
-
-                rhoBuffer =
-                    rho0*pow(
-                        cBuffer/c0,
-                        2.0/(gammaEOS-1.0));
             }
 
 
-            
-            /*for (int ir = Nr + 1; ir <= NrTotal; ++ir)
+            // --------------------------------------------------
+            // Radial gradient of outgoing Riemann invariant
+            // --------------------------------------------------
+
+            double dJplusdr = 0.0;
+
+            const double rInterface =
+                sqrt(
+                    x[interface]*x[interface]
+                    + y[interface]*y[interface]);
+
+            if (riemannExtrapolation == "linear" &&
+                Nr >= 3)
             {
-                // Buffer particle
-                int i = Nboundary + (ir-1)*NTheta + k;
-                
-                rho[i] = rhoBuffer;
+                // One radial ring inside the interface
 
-                double utBuffer;
+                const int jInner =
+                    interface - NTheta;
 
-                //if (unBuffer < 0.0)
-                if (unFar < 0.0)
+                const double rInner =
+                    sqrt(
+                        x[jInner]*x[jInner]
+                        + y[jInner]*y[jInner]);
+
+                const double unInterface =
+                    u[interface]*nx
+                    + v[interface]*ny;
+
+                const double unInner =
+                    u[jInner]*nx
+                    + v[jInner]*ny;
+
+                double JplusInterface;
+                double JplusInner;
+
+                if (gammaEOS == 1.0)
                 {
-                    // inflow
-                    utBuffer = utFar;
+                    // Morris linear EOS
+
+                    JplusInterface =
+                        unInterface
+                        + c0*log(rho[interface]/rho0);
+
+                    JplusInner =
+                        unInner
+                        + c0*log(rho[jInner]/rho0);
                 }
                 else
                 {
-                    // outflow
-                    utBuffer = utInterior;
+                    // Nonlinear Tait EOS
+
+                    const double cInterface =
+                        c0*pow(
+                            rho[interface]/rho0,
+                            0.5*(gammaEOS-1.0));
+
+                    const double cInner =
+                        c0*pow(
+                            rho[jInner]/rho0,
+                            0.5*(gammaEOS-1.0));
+
+                    JplusInterface =
+                        unInterface
+                        + 2.0*cInterface/(gammaEOS-1.0);
+
+                    JplusInner =
+                        unInner
+                        + 2.0*cInner/(gammaEOS-1.0);
                 }
 
-                u[i] =
-                    unBuffer*nx
-                    + utBuffer*tx;
+                const double dr =
+                    rInterface - rInner;
 
-                v[i] =
-                    unBuffer*ny
-                    + utBuffer*ty;
-            }*/
+                if (dr > 1.0e-14)
+                {
+                    dJplusdr =
+                        (JplusInterface-JplusInner)/dr;
+                }
+            }
 
+            // --------------------------------------------------
+            // Assign buffer particle properties
+            // --------------------------------------------------
 
             for (int ir = Nr + 1; ir <= NrTotal; ++ir)
             {
-                const int i = Nboundary + (ir-1)*NTheta + k;
+                const int i =
+                    Nboundary + (ir-1)*NTheta + k;
+
+                const double rBuffer =
+                    sqrt(
+                        x[i]*x[i]
+                        + y[i]*y[i]);
+
+                // Extrapolate outgoing Riemann invariant
+
+                double JplusBuffer = Jplus;
+
+                if (outerBoundaryCondition == "riemann" &&
+                    riemannExtrapolation == "linear")
+                {
+                    JplusBuffer =
+                        Jplus
+                        + dJplusdr*(rBuffer-rInterface);
+                }
+
+
+                // --------------------------------------------------
+                // Riemann reconstruction
+                // --------------------------------------------------
+
+                double unBuffer;
+                double rhoBuffer;
+
+                if (gammaEOS == 1.0)
+                {
+                    // Morris linear EOS
+
+                    unBuffer =
+                        0.5*(JplusBuffer + Jminus);
+
+                    rhoBuffer =
+                        rho0*exp(
+                            (JplusBuffer-Jminus)/(2.0*c0));
+                }
+                else
+                {
+                    // Nonlinear Tait EOS
+
+                    unBuffer =
+                        0.5*(JplusBuffer + Jminus);
+
+                    const double cBuffer =
+                        max(
+                            0.25*(gammaEOS-1.0)
+                            *(JplusBuffer-Jminus),
+                            1.0e-8);
+
+                    rhoBuffer =
+                        rho0*pow(
+                            cBuffer/c0,
+                            2.0/(gammaEOS-1.0));
+                }
+
+
+                // --------------------------------------------------
+                // Open boundary condition
+                // --------------------------------------------------
 
                 if (outerBoundaryCondition == "zero-gradient")
                 {
                     if (unFar < 0.0)
                     {
                         // Inflow: retain Riemann reconstruction
+
                         rho[i] = rhoBuffer;
 
                         u[i] = unBuffer*nx + utFar*tx;
+
                         v[i] = unBuffer*ny + utFar*ty;
                     }
                     else
                     {
                         // Outflow: zero-gradient extrapolation
+
                         rho[i] = rhoInt;
                         u[i]   = uInt;
                         v[i]   = vInt;
@@ -1625,7 +1728,8 @@ void applyRiemannBufferBoundary(
                 }
                 else
                 {
-                    // Original Riemann boundary
+                    // Riemann boundary
+
                     rho[i] = rhoBuffer;
 
                     double utBuffer;
@@ -1646,6 +1750,8 @@ void applyRiemannBufferBoundary(
                         unBuffer*ny + utBuffer*ty;
                 }
             }
+
+
 
     }
 }
@@ -2705,8 +2811,18 @@ int main()
         
         string foldername = 
                     boundaryCondition + to_string(CFL) + "_Re_" +  to_string(inletVelocity*Dcylinder/viscosity) + "_EWCSPHCylinder_Ch_" +  to_string(hlist[m])   + "_Nr_" + to_string(Nr) + "_Ntheta_" + to_string(NTheta) + "_AV_"+ to_string(alphaAV)+"_difussion_"+ to_string(deltadifussion)+"_visc_"+ to_string(viscosity); 
-                //system(("mkdir -p " + foldername).c_str());
+                
+        foldername +=
+            "_Pressure_" + pressureFormulation
+            + "_OB_" + outerBoundaryCondition
+            + "_Interp_" + riemannInterpolation
+            + "_Extrap_" + riemannExtrapolation
+            + "_Nbuffer_" + to_string(Nbuffer);
+
+                    //system(("mkdir -p " + foldername).c_str());
                 filesystem::create_directories(foldername);
+
+            
 
             // Remove previous CSV output from this exact simulation folder.
             for (const auto& entry :
