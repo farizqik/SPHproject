@@ -25,9 +25,9 @@ string type;
 
 const double dtMax = 0.001;
 const double dtMin = 1.0e-8;
-const double CFL = 0.3;
+const double CFL = 0.15;
 const double OutputTimeInterval = 0.1;  
-const double Totaltime = 20 + OutputTimeInterval;
+const double Totaltime = 2.0 + OutputTimeInterval;
 
 
 // ------------------------------------------------------------
@@ -38,7 +38,7 @@ const double Totaltime = 20 + OutputTimeInterval;
 const double PI = 3.14159265358979323846;
 const double g = 9.81;
 const double rho0 = 1000.0;
-const double Re = 100.0;  // Reynolds number
+const double Re = 2000.0;  // Reynolds number
 
 
 // inlet flow conditions
@@ -59,7 +59,7 @@ const double B = c0*c0*rho0/gammaEOS;
 // Cylinder geometry
 const double Dcylinder = 0.1;
 const double r0 = 0.5*Dcylinder; 
-const double R = 10*Dcylinder;
+const double R = 20*Dcylinder;
 
 
 //physical viscosity (m^2/s) for water at 20 degrees C
@@ -110,7 +110,7 @@ const string pressureFormulation = "symmetric";
 // Solid boundary condition setup
 // "no-slip"   = impulsively started viscous cylinder
 // "free-slip" = potential-flow benchmark
-const string boundaryCondition = "no-slip";
+const string boundaryCondition = "free-slip";
 const bool useNoSlip = (boundaryCondition == "no-slip");
 const string testScenario = useNoSlip ? "viscous" : "potential";
 
@@ -136,6 +136,12 @@ const string riemannExtrapolation = "linear";
 const bool SmoothingLengthTest = false;
 const bool excludeInnerTruncation = true;
 const bool excludeOuterTruncation = true;
+
+
+// Kernel consistency test (test A1): partition of unity and kernel-gradient sum
+// for the Gaussian, cubic spline and Wendland kernels (O(N^2), all particles).
+const bool KernelConsistencyTest = false;   // run test A1 before the time loop
+const bool KernelConsistencyOnly = false;   // stop after test A1 (skip time stepping)
 
 
 
@@ -2810,14 +2816,15 @@ int main()
         // ------------------------------------------------------------
         
         string foldername = 
-                    boundaryCondition + to_string(CFL) + "_Re_" +  to_string(inletVelocity*Dcylinder/viscosity) + "_EWCSPHCylinder_Ch_" +  to_string(hlist[m])   + "_Nr_" + to_string(Nr) + "_Ntheta_" + to_string(NTheta) + "_AV_"+ to_string(alphaAV)+"_difussion_"+ to_string(deltadifussion)+"_visc_"+ to_string(viscosity); 
+                    boundaryCondition + to_string(CFL) + "_Re_" +  to_string(inletVelocity*Dcylinder/viscosity) + "_EWCSPH_Ch_" +  to_string(hlist[m])   + "_Nr_" + to_string(Nr) + "_Nth_" + to_string(NTheta) + "_AV_"+ to_string(alphaAV)+"_del_"+ to_string(deltadifussion)+"_vis_"+ to_string(viscosity); 
                 
         foldername +=
-            "_Pressure_" + pressureFormulation
-            + "_OB_" + outerBoundaryCondition
-            + "_Interp_" + riemannInterpolation
-            + "_Extrap_" + riemannExtrapolation
-            + "_Nbuffer_" + to_string(Nbuffer);
+            "_" + pressureFormulation
+            + "_" + outerBoundaryCondition
+            + "_" + riemannInterpolation
+            + "_" + riemannExtrapolation
+            + "_" + to_string(Nbuffer)
+            + "_" + to_string(R/Dcylinder) + "D";
 
                     //system(("mkdir -p " + foldername).c_str());
                 filesystem::create_directories(foldername);
@@ -3174,6 +3181,16 @@ int main()
         double L2normPCubic = 0.0;
         double L2normPWedn = 0.0;
 
+        // Kernel-gradient consistency: G_i = sum_j gradW_ij V_j -> 0
+        // Error is made dimensionless with h_i: e_i = h_i |G_i|
+        // "All"      : every fluid particle (includes truncated support near the boundaries)
+        // "Interior" : only particles whose 3h support is not cut by the cylinder / outer ring
+        double L2GGauss = 0.0, L2GCubic = 0.0, L2GWedn = 0.0;
+        double L2GGaussInt = 0.0, L2GCubicInt = 0.0, L2GWednInt = 0.0;
+        double L2normGGauss = 0.0, L2normGCubic = 0.0, L2normGWedn = 0.0;
+        double L2normGGaussInt = 0.0, L2normGCubicInt = 0.0, L2normGWednInt = 0.0;
+        int NconsistencyInterior = 0;
+
         double L2normdrhodtGauss = 0.0;
         double L2normdrhodtCubic = 0.0;
         double L2normdrhodtWedn = 0.0;
@@ -3498,9 +3515,10 @@ int main()
 
 
 // ----------------------------------------------
-// kernel consistency check
+// kernel consistency check (test A1)
 // ----------------------------------------------
 
+        if (KernelConsistencyTest)
         for (int i = Nboundary; i < NfluidEnd; i++)
         {
             PGauss[i] = 0.0;
@@ -3575,6 +3593,31 @@ int main()
             L2PGauss += (PGauss[i]-1.0)*(PGauss[i]-1.0);
             L2PCubic += (PCubic[i]-1.0)*(PCubic[i]-1.0);
             L2PWedn += (PWedn[i]-1.0)*(PWedn[i]-1.0); 
+
+            // ----- kernel-gradient error h_i |G_i| (target 0) -----
+            {
+                const double h2 = hp[i]*hp[i];
+                const double eG = h2*(dPGaussX[i]*dPGaussX[i] + dPGaussY[i]*dPGaussY[i]);
+                const double eC = h2*(dPCubicX[i]*dPCubicX[i] + dPCubicY[i]*dPCubicY[i]);
+                const double eW = h2*(dPWednX[i]*dPWednX[i] + dPWednY[i]*dPWednY[i]);
+
+                // all fluid particles, including truncated support near the boundaries
+                L2GGauss += eG;
+                L2GCubic += eC;
+                L2GWedn  += eW;
+
+                // interior only: 3h support (widest kernel) not cut by wall / outer ring
+                const double ri = sqrt(x[i]*x[i] + y[i]*y[i]);
+                const double supportG = 3.0*hp[i];
+                const double rOuterFluid = r[NfluidEnd - 1];
+                if (ri - supportG >= r0 && ri + supportG <= rOuterFluid)
+                {
+                    L2GGaussInt += eG;
+                    L2GCubicInt += eC;
+                    L2GWednInt  += eW;
+                    NconsistencyInterior++;
+                }
+            }
             //L2drhodtGauss += (drhodtGauss[i]-drhodtexact[i])*(drhodtGauss[i]-drhodtexact[i]);
             //L2drhodtCubic += (drhodtCubic[i]-drhodtexact[i])*(drhodtCubic[i]-drhodtexact[i]);
             //L2drhodtWedn += (drhodtWedn[i]-drhodtexact[i])*(drhodtWedn[i]-drhodtexact[i]);
@@ -3583,6 +3626,24 @@ int main()
         L2normPGauss = sqrt(L2PGauss/(Nfluid));
         L2normPCubic = sqrt(L2PCubic/(Nfluid));
         L2normPWedn = sqrt(L2PWedn/(Nfluid));
+
+        L2normGGauss = sqrt(L2GGauss/Nfluid);
+        L2normGCubic = sqrt(L2GCubic/Nfluid);
+        L2normGWedn  = sqrt(L2GWedn/Nfluid);
+        if (NconsistencyInterior > 0)
+        {
+            L2normGGaussInt = sqrt(L2GGaussInt/NconsistencyInterior);
+            L2normGCubicInt = sqrt(L2GCubicInt/NconsistencyInterior);
+            L2normGWednInt  = sqrt(L2GWednInt/NconsistencyInterior);
+        }
+        if (KernelConsistencyTest)
+        {
+            cout << "Kernel consistency (h/dp = " << coefh << "):" << endl
+                 << "  L2(P-1)   Gauss " << L2normPGauss << "  Cubic " << L2normPCubic << "  Wendland " << L2normPWedn << endl
+                 << "  L2(h|G|)  Gauss " << L2normGGauss << "  Cubic " << L2normGCubic << "  Wendland " << L2normGWedn << endl
+                 << "  interior  Gauss " << L2normGGaussInt << "  Cubic " << L2normGCubicInt << "  Wendland " << L2normGWednInt
+                 << "  (" << NconsistencyInterior << " particles)" << endl;
+        }
 
         //L2normdrhodtGauss = sqrt(L2drhodtGauss/(Nfluid));
         //L2normdrhodtCubic = sqrt(L2drhodtCubic/(Nfluid));
@@ -3623,8 +3684,13 @@ int main()
         //file << "L2normPGauss" << "," << "L2normPCubic" << "," << "L2normPWedn" << "," << "L2normdrhodtGauss" << "," << "L2normdrhodtCubic" << "," << "L2normdrhodtWedn" << endl;
         //file << L2normPGauss << "," << L2normPCubic << "," << L2normPWedn << "," << L2normdrhodtGauss << "," << L2normdrhodtCubic << "," << L2normdrhodtWedn << endl;
 
-        file << "L2normPGauss" << "," << "L2normPCubic" << "," << "L2normPWedn" << endl;
-        file << L2normPGauss << "," << L2normPCubic << "," << L2normPWedn << "," << endl;
+        file << "L2normPGauss,L2normPCubic,L2normPWedn,"
+             << "L2normGGauss,L2normGCubic,L2normGWedn,"
+             << "L2normGGaussInterior,L2normGCubicInterior,L2normGWednInterior,NconsistencyInterior" << endl;
+        file << L2normPGauss << "," << L2normPCubic << "," << L2normPWedn << ","
+             << L2normGGauss << "," << L2normGCubic << "," << L2normGWedn << ","
+             << L2normGGaussInt << "," << L2normGCubicInt << "," << L2normGWednInt << ","
+             << NconsistencyInterior << endl;
         file << endl;
 
         
@@ -3692,6 +3758,12 @@ int main()
         cout << "Particle file saved to: "
             << filename
             << endl;
+
+        if (KernelConsistencyTest && KernelConsistencyOnly)
+        {
+            cout << "KernelConsistencyOnly = true: skipping time integration." << endl;
+            continue;
+        }
 
         
         
