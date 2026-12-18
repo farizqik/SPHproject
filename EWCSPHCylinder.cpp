@@ -27,7 +27,7 @@ const double dtMax = 0.001;
 const double dtMin = 1.0e-8;
 const double CFL = 0.15;
 const double OutputTimeInterval = 0.1;  
-const double Totaltime = 2.0 + OutputTimeInterval;
+const double Totaltime = 100.0 + OutputTimeInterval;
 
 
 // ------------------------------------------------------------
@@ -110,7 +110,7 @@ const string pressureFormulation = "symmetric";
 // Solid boundary condition setup
 // "no-slip"   = impulsively started viscous cylinder
 // "free-slip" = potential-flow benchmark
-const string boundaryCondition = "free-slip";
+const string boundaryCondition = "no-slip";
 const bool useNoSlip = (boundaryCondition == "no-slip");
 const string testScenario = useNoSlip ? "viscous" : "potential";
 
