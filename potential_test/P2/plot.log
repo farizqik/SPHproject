@@ -1,0 +1,18 @@
+$ C:\Users\Farizqi\AppData\Local\Programs\Python\Python313\python.exe C:\Users\Farizqi\SPHproject\plot_potential_flow.py C:\Users\Farizqi\SPHproject\potential_test\P2 --out C:\Users\Farizqi\SPHproject\potential_test\P2\figures
+Folder: C:\Users\Farizqi\SPHproject\potential_test\P2
+200 snapshots, t U/D = 0 … 19.9
+saved C:\Users\Farizqi\SPHproject\potential_test\P2\figures\B_L2_KE_vs_time.png
+saved C:\Users\Farizqi\SPHproject\potential_test\P2\figures\B_Cp_surface.png
+saved C:\Users\Farizqi\SPHproject\potential_test\P2\figures\B_velocity_error_map.png
+saved C:\Users\Farizqi\SPHproject\potential_test\P2\figures\B_velocity_map.png
+saved C:\Users\Farizqi\SPHproject\potential_test\P2\figures\B_velocity_error.png
+
+Numbers for slide 15 (State line):
+  t U/D             = 19.90
+  L2(u) final       = 1.776e-02
+  L2(rho) final     = 7.885e-04
+  max |dCp|         = 0.197  (at t U/D = 19.90)
+  KE drift          = +0.090 %  (max |drift| 0.090 %)
+  rho/rho0 range    = 0.99644 … 1.00126
+  max local |u-u_ex|/U = 1.266e-01  at r/D = 0.50
+  CD, CL (exact 0)  = 5.848e-03, 4.491e-09

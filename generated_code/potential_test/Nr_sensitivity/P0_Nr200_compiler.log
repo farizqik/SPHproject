@@ -1,0 +1,1 @@
+$ C:\mingw64\bin\g++.EXE -std=c++17 -O3 -march=native -fopenmp C:\Users\Farizqi\SPHproject\potential_test\Nr_sensitivity\generated_code\EWCSPHCylinder_P0_Nr200.cpp -o C:\Users\Farizqi\SPHproject\potential_test\Nr_sensitivity\generated_code\EWCSPHCylinder_P0_Nr200.exe

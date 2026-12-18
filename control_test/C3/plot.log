@@ -1,0 +1,14 @@
+$ C:\Users\Farizqi\AppData\Local\Programs\Python\Python313\python.exe C:\Users\Farizqi\SPHproject\plot_viscous_control.py C:\Users\Farizqi\SPHproject\control_test\C3 --out C:\Users\Farizqi\SPHproject\control_test\C3\figures
+reading Re = 100: C:\Users\Farizqi\SPHproject\control_test\C3
+saved C:\Users\Farizqi\SPHproject\control_test\C3\figures\C_Cp_wall_vs_Re.png
+saved C:\Users\Farizqi\SPHproject\control_test\C3\figures\C_Cf_wall_vs_Re.png
+saved C:\Users\Farizqi\SPHproject\control_test\C3\figures\C_CD_CL_vs_time.png
+saved C:\Users\Farizqi\SPHproject\control_test\C3\figures\C_meanCD_vs_Re.png
+saved C:\Users\Farizqi\SPHproject\control_test\C3\figures\C_vorticity_C3.png
+saved C:\Users\Farizqi\SPHproject\control_test\C3\figures\C_wake_fields.png
+
+ Re  t_end  avg_from  CD_mean  CD_pressure  CD_viscous  CL_amplitude    CL_rms  sep_angle_upper_deg  sep_angle_lower_deg  recirculation_length_LD
+100   59.9      39.9    1.156       0.7411      0.4145     1.108e-05 4.437e-06                114.3                114.3                    5.485
+Separation angle: from the front stagnation point, where Cf changes sign (NaN = no reversed flow on the wall).
+Recirculation length: from the rear of the cylinder to where u changes sign on y = 0 (0 = no reversed flow).
+Short runs have not reached a steady or periodic state: report these numbers only for runs that have.

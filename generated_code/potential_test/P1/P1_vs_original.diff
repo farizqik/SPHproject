@@ -1,0 +1,56 @@
+--- EWCSPHCylinder.cpp
++++ potential_test/P1/EWCSPHCylinder_P1.cpp
+@@ -27,7 +27,7 @@
+ const double dtMin = 1.0e-8;
+ const double CFL = 0.15;
+ const double OutputTimeInterval = 0.1;  
+-const double Totaltime = 100.0 + OutputTimeInterval;
++const double Totaltime = 20.0;
+ 
+ 
+ // ------------------------------------------------------------
+@@ -51,7 +51,7 @@
+ 
+ 
+ // Equation of state parameters
+-const double c0 = 20.0*inletVelocity;
++const double c0 = 20*inletVelocity;
+ const double gammaEOS = 7.0; // morris EOS = 1.0, Tait EOS = 7.0
+ const double B = c0*c0*rho0/gammaEOS;
+ 
+@@ -71,7 +71,7 @@
+ //stabilization parameters
+ const double alphaAV = 0.0;
+ const double betaAV = 0.0;
+-const double deltadifussion = 0.0;
++const double deltadifussion = 0;
+ 
+ 
+ // particle distribution parameters
+@@ -110,7 +110,7 @@
+ // Solid boundary condition setup
+ // "no-slip"   = impulsively started viscous cylinder
+ // "free-slip" = potential-flow benchmark
+-const string boundaryCondition = "no-slip";
++const string boundaryCondition = "free-slip";
+ const bool useNoSlip = (boundaryCondition == "no-slip");
+ const string testScenario = useNoSlip ? "viscous" : "potential";
+ 
+@@ -2815,16 +2815,7 @@
+         // Generate folder
+         // ------------------------------------------------------------
+         
+-        string foldername = 
+-                    boundaryCondition + to_string(CFL) + "_Re_" +  to_string(inletVelocity*Dcylinder/viscosity) + "_EWCSPH_Ch_" +  to_string(hlist[m])   + "_Nr_" + to_string(Nr) + "_Nth_" + to_string(NTheta) + "_AV_"+ to_string(alphaAV)+"_del_"+ to_string(deltadifussion)+"_vis_"+ to_string(viscosity); 
+-                
+-        foldername +=
+-            "_" + pressureFormulation
+-            + "_" + outerBoundaryCondition
+-            + "_" + riemannInterpolation
+-            + "_" + riemannExtrapolation
+-            + "_" + to_string(Nbuffer)
+-            + "_" + to_string(R/Dcylinder) + "D";
++        string foldername = "potential_test/P1";
+ 
+                     //system(("mkdir -p " + foldername).c_str());
+                 filesystem::create_directories(foldername);

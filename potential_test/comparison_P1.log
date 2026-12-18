@@ -1,0 +1,4 @@
+$ C:\Users\Farizqi\AppData\Local\Programs\Python\Python313\python.exe C:\Users\Farizqi\SPHproject\plot_potential_flow_compare.py --compare-root C:\Users\Farizqi\SPHproject\potential_test --out C:\Users\Farizqi\SPHproject\potential_test\comparison
+C:\Users\Farizqi\SPHproject\plot_potential_flow_compare.py:400: UserWarning: This figure includes Axes that are not compatible with tight_layout, so results might be incorrect.
+  fig.tight_layout()
+Compared 2 finished cases in C:\Users\Farizqi\SPHproject\potential_test\comparison

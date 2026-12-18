@@ -1,0 +1,5 @@
+case,finish_time_utc,wall_clock_s,exit_code,status
+P0,2026-12-17T12:17:17+00:00,2035.575,0,finished;case_plot_exit_0;comparison_plot_exit_0
+P1,2026-12-17T12:40:06+00:00,1360.004,0,finished;case_plot_exit_0;comparison_plot_exit_0
+P2,2026-12-17T14:20:11+00:00,5993.866,0,finished;case_plot_exit_0;comparison_plot_exit_1
+P3,2026-12-17T15:05:24+00:00,2699.125,0,finished;case_plot_exit_0;comparison_plot_exit_0

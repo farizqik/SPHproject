@@ -1,0 +1,30 @@
+{
+  "P0": {
+    "status": "finished",
+    "wall_clock_s": 2035.575,
+    "tstar_end": 19.900028,
+    "exit_code": 0,
+    "finish_time_utc": "2026-12-17T12:17:17+00:00"
+  },
+  "P1": {
+    "status": "finished",
+    "wall_clock_s": 1360.004,
+    "tstar_end": 19.900054,
+    "exit_code": 0,
+    "finish_time_utc": "2026-12-17T12:40:06+00:00"
+  },
+  "P2": {
+    "status": "finished",
+    "wall_clock_s": 5993.866,
+    "tstar_end": 19.900028,
+    "exit_code": 0,
+    "finish_time_utc": "2026-12-17T14:20:11+00:00"
+  },
+  "P3": {
+    "status": "finished",
+    "wall_clock_s": 2699.125,
+    "tstar_end": 19.900024,
+    "exit_code": 0,
+    "finish_time_utc": "2026-12-17T15:05:24+00:00"
+  }
+}

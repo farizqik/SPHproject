@@ -1,0 +1,43 @@
+$ C:\Users\Farizqi\AppData\Local\Programs\Python\Python313\python.exe C:\Users\Farizqi\SPHproject\plot_potential_flow_compare.py --compare-root C:\Users\Farizqi\SPHproject\potential_test --out C:\Users\Farizqi\SPHproject\potential_test\comparison
+Traceback (most recent call last):
+  File "C:\Users\Farizqi\SPHproject\plot_potential_flow_compare.py", line 606, in <module>
+    main()
+    ~~~~^^
+  File "C:\Users\Farizqi\SPHproject\plot_potential_flow_compare.py", line 462, in main
+    potential_comparison(a.compare_root, a.out or str(Path(a.compare_root) / "comparison"), a.dpi)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Farizqi\SPHproject\plot_potential_flow_compare.py", line 252, in potential_comparison
+    timeseries.to_csv(cache_path, index=False)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Farizqi\AppData\Local\Programs\Python\Python313\Lib\site-packages\pandas\util\_decorators.py", line 333, in wrapper
+    return func(*args, **kwargs)
+  File "C:\Users\Farizqi\AppData\Local\Programs\Python\Python313\Lib\site-packages\pandas\core\generic.py", line 3967, in to_csv
+    return DataFrameRenderer(formatter).to_csv(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        path_or_buf,
+        ^^^^^^^^^^^^
+    ...<14 lines>...
+        storage_options=storage_options,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Farizqi\AppData\Local\Programs\Python\Python313\Lib\site-packages\pandas\io\formats\format.py", line 1014, in to_csv
+    csv_formatter.save()
+    ~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Farizqi\AppData\Local\Programs\Python\Python313\Lib\site-packages\pandas\io\formats\csvs.py", line 251, in save
+    with get_handle(
+         ~~~~~~~~~~^
+        self.filepath_or_buffer,
+        ^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        storage_options=self.storage_options,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ) as handles:
+    ^
+  File "C:\Users\Farizqi\AppData\Local\Programs\Python\Python313\Lib\site-packages\pandas\io\common.py", line 873, in get_handle
+    handle = open(
+        handle,
+    ...<3 lines>...
+        newline="",
+    )
+PermissionError: [Errno 13] Permission denied: 'C:\\Users\\Farizqi\\SPHproject\\potential_test\\comparison\\P_timeseries.csv'

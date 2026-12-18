@@ -1,0 +1,3 @@
+case,status,tstar_end,wall_clock_s,finish_time_utc,exit_code
+P0_Nr200,finished,19.900008,2387.418,2026-12-18T12:39:23+00:00,0
+P2_Nr200,finished,19.900007,5696.998,2026-12-18T14:14:22+00:00,0

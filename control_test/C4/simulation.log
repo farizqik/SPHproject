@@ -1,0 +1,87 @@
+$ C:\Users\Farizqi\SPHproject\EWCSPHCylinder_control.exe --delta 0.0 --alpha-av 0.0 --ntheta 360 --total-time 60.0 --output-interval 1.0 --output-folder-tag C:\Users\Farizqi\SPHproject\control_test\C4
+
+libgomp: Affinity not supported on this configuration
+OpenMP enabled
+Max OpenMP threads: 20
+enter the kernel to be used (gaussian, cubic, wendland): qA = 1.05669
+Apolar = 0.0551419
+Bpolar = 0.00788867
+================================
+
+Previous CSV files deleted from: C:\Users\Farizqi\SPHproject\control_test\C4
+
+NTheta            = 360
+Nboundary         = 1800
+Nfluid            = 36000
+NbufferParticles  = 2160
+NsupportLayers    = 4
+NsupportParticles = 1440
+NsupportStart     = 360
+Nparticles        = 39960
+Simulation constants saved to: C:\Users\Farizqi\SPHproject\control_test\C4/SimulationConstants.csv
+
+Particle file saved to: C:\Users\Farizqi\SPHproject\control_test\C4/particles_hdp_2.000000.csv
+t : 0
+t : 1.00002
+t : 2.00001
+t : 3.00008
+t : 4.00003
+t : 5.00002
+t : 6
+t : 7.00002
+t : 8.00005
+t : 9.00007
+t : 10.0001
+t : 11
+t : 12
+t : 13.0001
+t : 14
+t : 15
+t : 16.0001
+t : 17.0001
+t : 18
+t : 19
+t : 20.0001
+t : 21
+t : 22.0001
+t : 23
+t : 24.0001
+t : 25.0001
+t : 26.0001
+t : 27.0001
+t : 28.0001
+t : 29.0001
+t : 30
+t : 31
+t : 32.0001
+t : 33
+t : 34.0001
+t : 35
+t : 36.0001
+t : 37
+t : 38.0001
+t : 39
+t : 40
+t : 41.0001
+t : 42
+t : 43
+t : 44.0001
+t : 45.0001
+t : 46
+t : 47
+t : 48.0001
+t : 49.0001
+t : 50.0001
+t : 51
+t : 52
+t : 53
+t : 54
+t : 55.0001
+t : 56.0001
+t : 57.0001
+t : 58.0001
+t : 59
+
+==============================
+Total simulation time = 10026.3 seconds
+==============================
